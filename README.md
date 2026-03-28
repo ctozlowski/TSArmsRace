@@ -12,7 +12,7 @@ Inspired by [TSEspionage](https://github.com/xelrach/TSEspionage), which modded 
 
 | Platform | Status |
 |----------|--------|
-| **macOS** (Apple Silicon & Intel) | Supported |
+| **macOS** (Apple Silicon & Intel) | Supported (tested on M1 & M3) |
 | **Windows** | Coming soon |
 
 ## Install (macOS)
@@ -40,6 +40,8 @@ Replace `YOUR_USERNAME` with your macOS username. If you're not sure, open Termi
 ### 4. Play
 
 The **first launch** takes 1-2 minutes while support files are generated. The game may appear frozen — don't close it.
+
+**You may need to launch the game twice** — the first run generates support files, the second run activates the mod.
 
 After that, create a game and cycle through the timer options — you'll see **20 min**, **30 min**, **45 min**, **60 min**, and the rest.
 
