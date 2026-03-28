@@ -4,8 +4,18 @@
 #
 # Usage: Set as Steam launch option:
 #   "<game_dir>/run_bepinex_u6.sh" %command%
+#
+# Dev mode (verbose logging): add --dev before %command%
+#   "<game_dir>/run_bepinex_u6.sh" --dev %command%
 
 set -e
+
+# --- Dev mode flag ---
+DEV_MODE=0
+if [ "$1" = "--dev" ]; then
+    DEV_MODE=1
+    shift
+fi
 
 # --- Resolve paths ---
 a="/$0"; a=${a%/*}; a=${a#/}; a=${a:-.}
@@ -64,6 +74,16 @@ if [ -f "$BEPINEX_CFG" ]; then
     sed -i '' 's/DetourProviderType = Dobby/DetourProviderType = Funchook/' "$BEPINEX_CFG" 2>/dev/null || true
     # xref scanning fails on Mach-O
     sed -i '' 's/ScanMethodRefs = true/ScanMethodRefs = false/' "$BEPINEX_CFG" 2>/dev/null || true
+else
+    # Pre-create minimal config before first run
+    mkdir -p "${BASEDIR}/BepInEx/config"
+    cat > "$BEPINEX_CFG" << 'CFGEOF'
+[Detours]
+DetourProviderType = Funchook
+
+[IL2CPP]
+ScanMethodRefs = false
+CFGEOF
 fi
 
 # --- Environment variables ---
@@ -73,6 +93,12 @@ export DOORSTOP_TARGET_ASSEMBLY="$TARGET_ASSEMBLY"
 export U6INJECT_MOD_DIR="${BASEDIR}/BepInEx/plugins"
 export U6INJECT_INTEROP_DIR="${BASEDIR}/BepInEx/interop"
 export DYLD_INSERT_LIBRARIES="$INJECTOR"
+
+# Dev mode: verbose logging
+if [ "$DEV_MODE" = "1" ]; then
+    export U6INJECT_VERBOSE=1
+    echo "[TSArmsRace] Dev mode enabled"
+fi
 export LD_LIBRARY_PATH="${FRAMEWORKS_DIR}:${LD_LIBRARY_PATH}"
 export DYLD_LIBRARY_PATH="${FRAMEWORKS_DIR}:${DYLD_LIBRARY_PATH}"
 export DYLD_FALLBACK_LIBRARY_PATH="${FRAMEWORKS_DIR}:${DYLD_FALLBACK_LIBRARY_PATH}"
@@ -92,6 +118,7 @@ case "${cpu_type}" in
             -e DYLD_FALLBACK_LIBRARY_PATH="$DYLD_FALLBACK_LIBRARY_PATH" \
             -e U6INJECT_MOD_DIR="$U6INJECT_MOD_DIR" \
             -e U6INJECT_INTEROP_DIR="$U6INJECT_INTEROP_DIR" \
+            ${U6INJECT_VERBOSE:+-e U6INJECT_VERBOSE=1} \
             "$EXE_PATH" "$@"
     ;;
     *)

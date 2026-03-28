@@ -33,7 +33,13 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#define LOG(fmt, ...) fprintf(stderr, "[u6inject] " fmt "\n", ##__VA_ARGS__)
+static int s_verbose = -1;
+static int is_verbose(void) {
+    if (s_verbose < 0) s_verbose = (getenv("U6INJECT_VERBOSE") != NULL);
+    return s_verbose;
+}
+#define LOG(fmt, ...) do { if (is_verbose()) fprintf(stderr, "[u6inject] " fmt "\n", ##__VA_ARGS__); } while(0)
+#define LOG_ALWAYS(fmt, ...) fprintf(stderr, "[u6inject] " fmt "\n", ##__VA_ARGS__)
 
 /* --- CoreCLR function pointers --- */
 
@@ -92,7 +98,7 @@ static void bootstrap_bepinex(void) {
     const char *target_assembly = getenv("DOORSTOP_TARGET_ASSEMBLY");
 
     if (!coreclr_path || !corlib_dir || !target_assembly) {
-        LOG("Missing env vars (DOORSTOP_CLR_RUNTIME_CORECLR_PATH, "
+        LOG_ALWAYS("Missing env vars (DOORSTOP_CLR_RUNTIME_CORECLR_PATH, "
             "DOORSTOP_CLR_CORLIB_DIR, DOORSTOP_TARGET_ASSEMBLY)");
         return;
     }
@@ -103,7 +109,7 @@ static void bootstrap_bepinex(void) {
 
     void *coreclr_handle = dlopen(coreclr_path, RTLD_NOW | RTLD_LOCAL);
     if (!coreclr_handle) {
-        LOG("Failed to load CoreCLR: %s", dlerror());
+        LOG_ALWAYS("Failed to load CoreCLR: %s", dlerror());
         return;
     }
     LOG("Loaded CoreCLR at %p", coreclr_handle);
@@ -114,7 +120,7 @@ static void bootstrap_bepinex(void) {
         (coreclr_create_delegate_fn)dlsym(coreclr_handle, "coreclr_create_delegate");
 
     if (!coreclr_init || !coreclr_delegate) {
-        LOG("Failed to find CoreCLR exports");
+        LOG_ALWAYS("Failed to find CoreCLR exports");
         dlclose(coreclr_handle);
         return;
     }
@@ -199,7 +205,7 @@ static void bootstrap_bepinex(void) {
         &host_handle, &domain_id);
 
     if (result != 0) {
-        LOG("CoreCLR initialize failed: 0x%08x", result);
+        LOG_ALWAYS("CoreCLR initialize failed: 0x%08x", result);
         goto cleanup;
     }
     LOG("CoreCLR initialized (domain %u)", domain_id);
@@ -211,13 +217,13 @@ static void bootstrap_bepinex(void) {
         (void **)&startup);
 
     if (result != 0) {
-        LOG("Failed to create delegate: 0x%08x", result);
+        LOG_ALWAYS("Failed to create delegate: 0x%08x", result);
         goto cleanup;
     }
 
     LOG("Invoking Doorstop.Entrypoint.Start()");
     startup();
-    LOG("BepInEx bootstrap complete");
+    LOG_ALWAYS("BepInEx bootstrap complete");
 
     /* Load mod plugins directly (bypasses chainloader which needs Dobby) */
     const char *mod_dir = getenv("U6INJECT_MOD_DIR");
@@ -225,7 +231,7 @@ static void bootstrap_bepinex(void) {
     if (mod_dir) {
         DIR *dir = opendir(mod_dir);
         if (!dir) {
-            LOG("Failed to open mod dir: %s", mod_dir);
+            LOG_ALWAYS("Failed to open mod dir: %s", mod_dir);
         } else {
             struct dirent *entry;
             while ((entry = readdir(dir)) != NULL) {
@@ -256,7 +262,7 @@ static void bootstrap_bepinex(void) {
                 if (mod_result == 0 && mod_load) {
                     LOG("Invoking %s.DirectLoad.Init()", asm_name);
                     mod_load();
-                    LOG("Mod %s loaded successfully", asm_name);
+                    LOG_ALWAYS("Mod %s loaded successfully", asm_name);
                 } else {
                     LOG("No DirectLoad.Init() in %s (0x%08x), skipping", asm_name, mod_result);
                 }
@@ -381,7 +387,7 @@ static void on_image_added(const struct mach_header *mh, intptr_t slide) {
     /* Open the already-loaded library to get a dlsym handle */
     void *handle = dlopen(image_name, RTLD_NOW | RTLD_NOLOAD);
     if (!handle) {
-        LOG("Failed to get handle for GameAssembly: %s", dlerror());
+        LOG_ALWAYS("Failed to get handle for GameAssembly: %s", dlerror());
         return;
     }
 
@@ -389,7 +395,7 @@ static void on_image_added(const struct mach_header *mh, intptr_t slide) {
     dlclose(handle);
 
     if (!init_addr) {
-        LOG("il2cpp_init not found in GameAssembly!");
+        LOG_ALWAYS("il2cpp_init not found in GameAssembly!");
         return;
     }
 
@@ -402,7 +408,7 @@ static void on_image_added(const struct mach_header *mh, intptr_t slide) {
 
     /* Make the page writable */
     if (!make_writable(init_addr, HOOK_SIZE)) {
-        LOG("Failed to make il2cpp_init writable (mprotect failed)");
+        LOG_ALWAYS("Failed to make il2cpp_init writable (mprotect failed)");
         s_il2cpp_init_addr = NULL;
         return;
     }
