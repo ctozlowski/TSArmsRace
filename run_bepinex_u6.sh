@@ -59,12 +59,19 @@ ln -sfn "$DATA_DIR" "${MACOS_DIR}/Data"
 ln -sfn "$DATA_DIR" "${BASEDIR}/${INNER_EXE}_Data"
 ln -sfn "$DATA_DIR" "${BASEDIR}/Data"
 
-# GameAssembly (BepInEx/Cpp2IL look for .so/.dll, macOS has .dylib in Frameworks/)
+# GameAssembly (BepInEx/Cpp2IL look for .so/.dll/.dylib depending on detected platform)
+# macOS has GameAssembly.dylib in Contents/Frameworks/ — symlink everywhere BepInEx might look
 GA_REAL="${FRAMEWORKS_DIR}/GameAssembly.dylib"
+# Inside .app bundle (Linux detection path)
 ln -sfn "$GA_REAL" "${MACOS_DIR}/GameAssembly.so"
 ln -sfn "$GA_REAL" "${MACOS_DIR}/GameAssembly.dll"
 ln -sfn "$GA_REAL" "${MACOS_DIR}/GameAssembly.dylib"
 ln -sfn "$GA_REAL" "${MACOS_DIR}/libil2cpp.so"
+# At game root (macOS detection path)
+ln -sfn "$GA_REAL" "${BASEDIR}/GameAssembly.dylib"
+ln -sfn "$GA_REAL" "${BASEDIR}/GameAssembly.so"
+ln -sfn "$GA_REAL" "${BASEDIR}/GameAssembly.dll"
+ln -sfn "$GA_REAL" "${BASEDIR}/libil2cpp.so"
 
 # Ensure plugin and interop directories exist
 mkdir -p "${BASEDIR}/BepInEx/plugins"
