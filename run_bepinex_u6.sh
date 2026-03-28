@@ -10,6 +10,13 @@
 
 set -e
 
+# --- Remove macOS quarantine from downloaded files ---
+xattr -cr "$0" 2>/dev/null || true
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+xattr -cr "${SCRIPT_DIR}/libu6inject.dylib" 2>/dev/null || true
+xattr -cr "${SCRIPT_DIR}/BepInEx/core" 2>/dev/null || true
+xattr -cr "${SCRIPT_DIR}/dotnet" 2>/dev/null || true
+
 # --- Dev mode flag ---
 DEV_MODE=0
 if [ "$1" = "--dev" ]; then
