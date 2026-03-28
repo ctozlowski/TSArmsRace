@@ -73,16 +73,14 @@ mkdir -p "${BASEDIR}/BepInEx/config"
 mkdir -p "${BASEDIR}/BepInEx/cache"
 mkdir -p "${BASEDIR}/BepInEx/patchers"
 
-# --- First-run setup: BepInEx config ---
+# --- BepInEx config: always enforce required settings ---
+# BepInEx overwrites config on first run, so we patch every launch.
 BEPINEX_CFG="${BASEDIR}/BepInEx/config/BepInEx.cfg"
 if [ -f "$BEPINEX_CFG" ]; then
-    # Dobby crashes under Rosetta — use Funchook
     sed -i '' 's/DetourProviderType = Default/DetourProviderType = Funchook/' "$BEPINEX_CFG" 2>/dev/null || true
     sed -i '' 's/DetourProviderType = Dobby/DetourProviderType = Funchook/' "$BEPINEX_CFG" 2>/dev/null || true
-    # xref scanning fails on Mach-O
     sed -i '' 's/ScanMethodRefs = true/ScanMethodRefs = false/' "$BEPINEX_CFG" 2>/dev/null || true
 else
-    # Pre-create minimal config before first run
     mkdir -p "${BASEDIR}/BepInEx/config"
     cat > "$BEPINEX_CFG" << 'CFGEOF'
 [Detours]
