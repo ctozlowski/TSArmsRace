@@ -1,0 +1,47 @@
+# Third-party BepInEx runtime (users download this themselves)
+BepInEx/core/
+BepInEx/cache/
+BepInEx/config/
+BepInEx/patchers/
+BepInEx/interop/
+BepInEx/unity-libs/
+
+# dotnet CoreCLR runtime (bundled with BepInEx)
+dotnet/
+
+# Original doorstop files (replaced by u6inject)
+libdoorstop.dylib
+.doorstop_version
+changelog.txt
+run_bepinex.sh
+
+# Interop symlink (points to game-specific generated assemblies)
+interop
+
+# Build output
+plugin/bin/
+plugin/obj/
+test_entrypoint/
+
+# Old mod project
+ClassLibrary2/
+Folder.DotSettings.user
+
+# IDE
+.idea/
+*.user
+*.suo
+.vs/
+
+# macOS
+.DS_Store
+
+# Compiled injector (users build from source or download from releases)
+injector/libu6inject.dylib
+
+# Release artifacts
+release-staging/
+TSArmsRace-*.zip
+
+# Claude Code
+.claude/settings.local.json
