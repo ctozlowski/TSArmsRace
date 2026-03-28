@@ -23,13 +23,9 @@ Download `TSArmsRace-macos.zip` from the [latest release](../../releases/latest)
 
 ### 2. Extract into game folder
 
-Extract the zip contents into your Twilight Struggle game folder:
+In Steam, right-click **Twilight Struggle** → **Manage** → **Browse Local Files**. This opens the game folder (the `Library` folder is hidden by default in Finder, so this is the easiest way to find it).
 
-```
-~/Library/Application Support/Steam/steamapps/common/Twilight Struggle/
-```
-
-> **Tip:** In Steam, right-click Twilight Struggle → Manage → Browse Local Files to open this folder.
+Extract the zip contents into that folder. You should see `libu6inject.dylib`, `run_bepinex_u6.sh`, `BepInEx/`, and `dotnet/` alongside `TwilightStruggle.app`.
 
 ### 3. Set Steam launch option
 
@@ -39,7 +35,7 @@ Right-click **Twilight Struggle** in Steam → **Properties** → **General** �
 "/Users/YOUR_USERNAME/Library/Application Support/Steam/steamapps/common/Twilight Struggle/run_bepinex_u6.sh" %command%
 ```
 
-Replace `YOUR_USERNAME` with your macOS username (run `whoami` in Terminal if unsure).
+Replace `YOUR_USERNAME` with your macOS username. If you're not sure, open Terminal and run `whoami`.
 
 ### 4. Play
 
