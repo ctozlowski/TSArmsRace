@@ -65,9 +65,9 @@ public static class DirectLoad
 
         var newTimers = new (int seconds, string label)[]
         {
-            (1200, "20 min"),
-            (1800, "30 min"),
-            (3600, "60 min"),
+            (1200, "20 Minutes"),
+            (1800, "30 Minutes"),
+            (3600, "60 Minutes"),
         };
 
         foreach (var (seconds, label) in newTimers)
