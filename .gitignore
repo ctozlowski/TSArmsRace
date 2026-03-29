@@ -21,6 +21,13 @@ interop
 # Build output
 plugin/bin/
 plugin/obj/
+plugin-gamelog/bin/
+plugin-gamelog/obj/
+plugin-core/bin/
+plugin-core/obj/
+detour-provider/bin/
+detour-provider/obj/
+detour-provider/librosetta_detour.dylib
 test_entrypoint/
 
 # Old mod project

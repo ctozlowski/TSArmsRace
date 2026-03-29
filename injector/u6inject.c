@@ -226,8 +226,54 @@ static void bootstrap_bepinex(void) {
     LOG_ALWAYS("BepInEx bootstrap complete");
 
     /* Load mod plugins directly (bypasses chainloader which needs Dobby) */
+    /* Load mod config (which mods are enabled/disabled) */
     const char *mod_dir = getenv("U6INJECT_MOD_DIR");
     LOG("U6INJECT_MOD_DIR = %s", mod_dir ? mod_dir : "(null)");
+
+    /* Read mods.cfg — format: ModName=true/false, one per line */
+    /* Mods not listed in config default to enabled */
+    #define MAX_DISABLED 32
+    char disabled_mods[MAX_DISABLED][256];
+    int disabled_count = 0;
+
+    if (mod_dir) {
+        char cfg_path[2048];
+        snprintf(cfg_path, sizeof(cfg_path), "%s/mods.cfg", mod_dir);
+        FILE *cfg = fopen(cfg_path, "r");
+        if (cfg) {
+            char line[512];
+            while (fgets(line, sizeof(line), cfg)) {
+                /* Skip comments and empty lines */
+                if (line[0] == '#' || line[0] == '\n' || line[0] == '\r')
+                    continue;
+                /* Parse ModName=false */
+                char *eq = strchr(line, '=');
+                if (!eq) continue;
+                *eq = '\0';
+                char *val = eq + 1;
+                /* Trim whitespace/newline from value */
+                size_t vlen = strlen(val);
+                while (vlen > 0 && (val[vlen-1] == '\n' || val[vlen-1] == '\r' || val[vlen-1] == ' '))
+                    val[--vlen] = '\0';
+                /* Trim whitespace from key */
+                char *key = line;
+                while (*key == ' ') key++;
+                size_t klen = strlen(key);
+                while (klen > 0 && key[klen-1] == ' ') key[--klen] = '\0';
+
+                if (strcmp(val, "false") == 0 && disabled_count < MAX_DISABLED) {
+                    strncpy(disabled_mods[disabled_count], key, 255);
+                    disabled_mods[disabled_count][255] = '\0';
+                    LOG("Mod disabled by config: %s", key);
+                    disabled_count++;
+                }
+            }
+            fclose(cfg);
+        } else {
+            LOG("No mods.cfg found — all mods enabled by default");
+        }
+    }
+
     if (mod_dir) {
         DIR *dir = opendir(mod_dir);
         if (!dir) {
@@ -240,10 +286,6 @@ static void bootstrap_bepinex(void) {
                 if (nlen < 5 || strcmp(name + nlen - 4, ".dll") != 0)
                     continue;
 
-                /* Build full path */
-                char dll_path[2048];
-                snprintf(dll_path, sizeof(dll_path), "%s/%s", mod_dir, name);
-
                 /* Extract assembly name (filename without .dll) */
                 char asm_name[256];
                 strncpy(asm_name, name, sizeof(asm_name) - 1);
@@ -251,12 +293,31 @@ static void bootstrap_bepinex(void) {
                 char *dot = strrchr(asm_name, '.');
                 if (dot) *dot = '\0';
 
+                /* Check if disabled in config */
+                int is_disabled = 0;
+                for (int d = 0; d < disabled_count; d++) {
+                    if (strcmp(asm_name, disabled_mods[d]) == 0) {
+                        is_disabled = 1;
+                        break;
+                    }
+                }
+                if (is_disabled) {
+                    LOG("Skipping disabled mod: %s", asm_name);
+                    continue;
+                }
+
+                char dll_path[2048];
+                snprintf(dll_path, sizeof(dll_path), "%s/%s", mod_dir, name);
                 LOG("Found mod DLL: %s (assembly: %s)", dll_path, asm_name);
+
+                /* Convention: namespace matches assembly name */
+                char type_name[512];
+                snprintf(type_name, sizeof(type_name), "%s.DirectLoad", asm_name);
 
                 void (*mod_load)(void) = NULL;
                 int mod_result = coreclr_delegate(
                     host_handle, domain_id,
-                    asm_name, "TSTimerMod.DirectLoad", "Init",
+                    asm_name, type_name, "Init",
                     (void **)&mod_load);
 
                 if (mod_result == 0 && mod_load) {
