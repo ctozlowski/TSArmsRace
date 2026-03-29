@@ -73,6 +73,14 @@ ln -sfn "$GA_REAL" "${BASEDIR}/GameAssembly.so"
 ln -sfn "$GA_REAL" "${BASEDIR}/GameAssembly.dll"
 ln -sfn "$GA_REAL" "${BASEDIR}/libil2cpp.so"
 
+# Deploy libfunchook where .NET NativeLibrary can find it
+if [ -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" ]; then
+    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${FRAMEWORKS_DIR}/libfunchook.dylib" 2>/dev/null
+    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${FRAMEWORKS_DIR}/libfunchook" 2>/dev/null
+    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${MACOS_DIR}/libfunchook.dylib" 2>/dev/null
+    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${MACOS_DIR}/libfunchook" 2>/dev/null
+fi
+
 # Ensure plugin and interop directories exist
 mkdir -p "${BASEDIR}/BepInEx/plugins"
 mkdir -p "${BASEDIR}/BepInEx/interop"
