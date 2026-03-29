@@ -7,6 +7,7 @@ Inspired by [TSEspionage](https://github.com/xelrach/TSEspionage), which modded 
 ### Included Mods
 
 - **Extended Timers** — Adds 20, 30, and 60 minute timer options to game creation. The stock game starts at 45 minutes.
+- **Game Log Writer** — Writes game logs to `~/Desktop/Twilight Struggle/{gameID}.txt` after each action.
 
 ## Platform Support
 
@@ -35,15 +36,28 @@ Right-click **Twilight Struggle** in Steam → **Properties** → **General** �
 "/Users/YOUR_USERNAME/Library/Application Support/Steam/steamapps/common/Twilight Struggle/run_bepinex_u6.sh" %command%
 ```
 
-Replace `YOUR_USERNAME` with your macOS username. If you're not sure, open Terminal and run `whoami`.
+Replace `YOUR_USERNAME` with your macOS username (run `whoami` in Terminal if unsure).
 
 ### 4. Play
 
 The **first launch** takes 1-2 minutes while support files are generated. The game may appear frozen — don't close it.
 
-**You may need to launch the game twice** — the first run generates support files, the second run activates the mod.
+**You may need to launch the game twice** — the first run generates support files, the second run activates mods.
 
-After that, create a game and cycle through the timer options — you'll see **20 min**, **30 min**, **45 min**, **60 min**, and the rest.
+### 5. Configure mods
+
+Edit `BepInEx/plugins/mods.cfg` to enable or disable individual mods:
+
+```
+TSTimerMod=true
+TSGameLog=true
+```
+
+Set a mod to `false` and relaunch to disable it.
+
+## Game Logs
+
+When enabled, game logs are written to `~/Desktop/Twilight Struggle/` with the game ID as the filename (e.g., `12345.txt`). Logs are overwritten each time the in-game log updates, so they always contain the complete game history.
 
 ## Uninstall
 
@@ -57,11 +71,17 @@ Twilight Struggle uses **Unity 6 with IL2CPP**. The standard modding injector ([
 
 **u6inject** works around this by detecting when `GameAssembly.dylib` loads and patching `il2cpp_init` at runtime. It bootstraps [BepInEx](https://github.com/BepInEx/BepInEx) and loads mod plugins directly.
 
-The timer mod replaces two static arrays (`PlayerTimers.s_playerTimerOptions` and `s_playerTimerText`) with expanded versions that include shorter timer values.
+We also bundle [funchook](https://github.com/kubo/funchook) (GPL-2.0 with linking exception) as the native hooking library, enabling [Harmony](https://github.com/pardeike/Harmony) patches on IL2CPP game methods.
+
+### Why not stock BepInEx?
+
+- **UnityDoorstop** hooks `il2cpp_init` via PLT patching on UnityPlayer. Unity 6 doesn't import `il2cpp_init` via PLT anymore — it uses `dlopen`/`dlsym` at runtime.
+- **BepInEx chainloader** needs a native hooking library (Dobby/Funchook) to hook `il2cpp_runtime_invoke`. Dobby crashes under Rosetta on universal binaries. We bundle Funchook to solve this.
+- **Il2CppInterop's `InjectorHelpers`** crashes on macOS because `Process.Modules` only returns the main executable, not loaded dylibs. This is a [known issue](https://github.com/bepinex/il2cppinterop/issues/206).
 
 ## Writing Your Own Mods
 
-Add `.dll` files to `BepInEx/plugins/`. Each mod needs this entry point:
+Add `.dll` files to `BepInEx/plugins/` and add an entry to `mods.cfg`. Each mod needs this entry point:
 
 ```csharp
 namespace YourModName;
@@ -76,12 +96,54 @@ public static class DirectLoad
 }
 ```
 
-Explore game types with [ILSpy](https://github.com/icsharpcode/ILSpy):
+### Harmony patches
+
+Harmony works for patching IL2CPP game methods. Initialize Il2CppInterop's Harmony support first:
+
+```csharp
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+
+[MethodImpl(MethodImplOptions.NoInlining)]
+static void InitHarmonySupport()
+{
+    var asm = Assembly.Load("Il2CppInterop.HarmonySupport");
+    var componentType = asm.GetType("Il2CppInterop.HarmonySupport.HarmonySupportComponent");
+    var component = Activator.CreateInstance(componentType);
+    componentType.GetMethod("Start").Invoke(component, null);
+}
+```
+
+Then patch methods normally:
+
+```csharp
+var harmony = new Harmony("com.yourmod.id");
+harmony.Patch(typeof(SomeGameClass).GetMethod("SomeMethod"),
+    postfix: new HarmonyMethod(typeof(YourPatch).GetMethod("Postfix")));
+```
+
+### Exploring game types
 
 ```bash
 dotnet tool install -g ilspycmd
 ilspycmd -l c "BepInEx/interop/Assembly-CSharp.dll" | grep -i "SearchTerm"
 ilspycmd -t "ClassName" "BepInEx/interop/Assembly-CSharp.dll"
+```
+
+### Important: handle missing interop gracefully
+
+On first run, interop assemblies don't exist yet. Use `[MethodImpl(MethodImplOptions.NoInlining)]` on methods that reference game types so the `FileNotFoundException` is catchable:
+
+```csharp
+public static void Init()
+{
+    try { DoWork(); }
+    catch (FileNotFoundException) { /* first run */ }
+}
+
+[MethodImpl(MethodImplOptions.NoInlining)]
+static void DoWork() { /* reference game types here */ }
 ```
 
 ## Building from Source
@@ -92,11 +154,13 @@ Requires Xcode Command Line Tools and .NET 6+ SDK (x64).
 # Build injector
 cd injector && make && cd ..
 
-# Build plugin
+# Build plugins
 cd plugin && dotnet build -c Release && cd ..
+cd plugin-gamelog && dotnet build -c Release && cd ..
 
-# Copy plugin to plugins directory
+# Copy plugins
 cp plugin/bin/Release/net6.0/TSTimerMod.dll BepInEx/plugins/
+cp plugin-gamelog/bin/Release/net6.0/TSGameLog.dll BepInEx/plugins/
 
 # Package a release zip (requires BepInEx extracted in this directory)
 ./build-release.sh
@@ -108,8 +172,9 @@ cp plugin/bin/Release/net6.0/TSTimerMod.dll BepInEx/plugins/
 |---------|----------|
 | Game crashes on startup | Launch again — the launch script auto-fixes BepInEx config on each run |
 | No timer changes | Check `~/Library/Logs/Playdek/TwilightStruggle/Player.log` for `[TSTimerMod]` messages |
+| Game logs not writing | Check Player.log for `[TSGameLog]` — ensure `TSGameLog=true` in `mods.cfg` |
 | First run hangs for >5 min | Kill and relaunch — interop generation occasionally stalls |
 
 ## License
 
-MIT
+MIT (mod code and u6inject). Funchook is [GPL-2.0 with linking exception](https://github.com/kubo/funchook/blob/master/LICENSE).

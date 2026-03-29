@@ -9,22 +9,54 @@ A modding framework for Twilight Struggle (Steam, macOS) running Unity 6 with IL
 ### Injection chain
 
 1. **Steam** launches `run_bepinex_u6.sh` via launch options
-2. **Launch script** sets env vars, creates symlinks, forces Rosetta (x86_64), injects `libu6inject.dylib` via `DYLD_INSERT_LIBRARIES`
+2. **Launch script** sets env vars, creates symlinks, forces Rosetta (x86_64), deploys `libfunchook.dylib`, injects `libu6inject.dylib` via `DYLD_INSERT_LIBRARIES`
 3. **u6inject** (`injector/u6inject.c`) uses `_dyld_register_func_for_add_image` to detect when `GameAssembly.dylib` loads, then inline-patches `il2cpp_init` with a trampoline
 4. When `il2cpp_init` is called, u6inject bootstraps **CoreCLR** and invokes **BepInEx** (`Doorstop.Entrypoint.Start()`)
-5. After BepInEx, u6inject scans `BepInEx/plugins/` for `.dll` files and calls `DirectLoad.Init()` on each
+5. After BepInEx, u6inject reads `mods.cfg`, scans `BepInEx/plugins/` for `.dll` files, and calls `DirectLoad.Init()` on each enabled mod
 
 ### Why not stock BepInEx?
 
 - **UnityDoorstop** hooks `dlsym` in UnityPlayer's PLT. Unity 6 doesn't import `il2cpp_init` via PLT anymore — it uses `dlopen`/`dlsym` at runtime. Doorstop scans the memory map and finds nothing.
 - **DYLD_INTERPOSE** can't intercept `dlsym`/`dlopen` — they're dyld internals.
-- **BepInEx chainloader** needs Dobby (native hooking library) which crashes under Rosetta on universal binaries. We use `DetourProviderType = Funchook` but funchook isn't bundled, so the chainloader can't hook `il2cpp_runtime_invoke`. That's why we load plugins directly from u6inject instead of through the chainloader.
+- **BepInEx chainloader** needs a native hooking library. Dobby crashes under Rosetta on universal binaries due to ARM pointer authentication (PAC). We bundle **Funchook** instead, which works under Rosetta.
+- **Il2CppInterop InjectorHelpers** crashes on macOS because `Process.GetCurrentProcess().Modules` only returns the main executable, not loaded dylibs ([Il2CppInterop#206](https://github.com/bepinex/il2cppinterop/issues/206)). This prevents `ClassInjector.RegisterTypeInIl2Cpp` from working, so we can't inject custom MonoBehaviours. Mods use `DirectLoad.Init()` instead.
 
 ### Platform detection quirk
 
 BepInEx under Rosetta sometimes detects "Linux 64-bit" (M1) and sometimes "macOS" (M3). The launch script creates symlinks at ALL locations BepInEx might look:
 - `Contents/MacOS/` — for Linux detection (GameAssembly.so, TwilightStruggle_Data)
 - Game root — for macOS detection (GameAssembly.dylib, TwilightStruggle_Data)
+
+### Funchook
+
+We bundle a universal (x86_64 + arm64) build of [funchook](https://github.com/kubo/funchook) in `BepInEx/core/libfunchook.dylib`. The launch script copies it to `Contents/Frameworks/` and `Contents/MacOS/` so .NET's `NativeLibrary` can find it. This enables:
+- BepInEx chainloader (hooks `il2cpp_runtime_invoke`)
+- Harmony patches on IL2CPP methods (used by the game log mod)
+
+To rebuild funchook:
+```bash
+git clone --recursive https://github.com/kubo/funchook.git /tmp/funchook
+# arm64
+cd /tmp/funchook && mkdir build-arm64 && cd build-arm64
+cmake -DCMAKE_BUILD_TYPE=Release -DFUNCHOOK_BUILD_SHARED=ON -DFUNCHOOK_BUILD_STATIC=OFF -DFUNCHOOK_BUILD_TESTS=OFF ..
+make
+# x86_64
+cd /tmp/funchook && mkdir build-x64 && cd build-x64
+cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DFUNCHOOK_CPU=x86 -DFUNCHOOK_BUILD_SHARED=ON -DFUNCHOOK_BUILD_STATIC=OFF -DFUNCHOOK_BUILD_TESTS=OFF ..
+make
+# Universal
+lipo -create build-arm64/libfunchook.dylib build-x64/libfunchook.dylib -output libfunchook.dylib
+codesign -s - libfunchook.dylib
+```
+
+### Mod config
+
+`BepInEx/plugins/mods.cfg` controls which mods are loaded. Format:
+```
+ModName=true
+OtherMod=false
+```
+Mods not listed default to enabled. u6inject reads this before scanning DLLs.
 
 ### Key paths
 
@@ -35,10 +67,12 @@ BepInEx under Rosetta sometimes detects "Linux 64-bit" (M1) and sometimes "macOS
 - BepInEx log: `<game_dir>/BepInEx/LogOutput.log`
 - Preloader crash logs: `.app/Contents/MacOS/preloader_*.log`
 - Interop assemblies: `<game_dir>/BepInEx/interop/` (generated on first run)
+- Game logs: `~/Desktop/Twilight Struggle/{gameID}.txt`
+- Mod config: `<game_dir>/BepInEx/plugins/mods.cfg`
 
 ## Writing Mods
 
-Mods are `.dll` files in `BepInEx/plugins/`. They are NOT standard BepInEx plugins (chainloader is broken). Instead, each mod needs:
+Mods are `.dll` files in `BepInEx/plugins/`. They are NOT standard BepInEx plugins (chainloader is broken for plugin loading). Instead, each mod needs:
 
 ```csharp
 namespace YourModName;
@@ -49,6 +83,28 @@ public static class DirectLoad
 ```
 
 u6inject calls this directly. You have full access to IL2CPP game types via interop assemblies.
+
+### Mod types
+
+**Static field mods** (like TSTimerMod) — replace static arrays/values on game classes. Simple, no Harmony needed.
+
+**Harmony patch mods** (like TSGameLog) — use Harmony to hook IL2CPP game methods. Requires initializing Il2CppInterop's Harmony support first:
+
+```csharp
+var asm = Assembly.Load("Il2CppInterop.HarmonySupport");
+var componentType = asm.GetType("Il2CppInterop.HarmonySupport.HarmonySupportComponent");
+var component = Activator.CreateInstance(componentType);
+componentType.GetMethod("Start").Invoke(component, null);
+```
+
+Then use Harmony normally. Note: the `HarmonySupportComponent` is internal, so reflection is required.
+
+### Known limitations
+
+- **No ClassInjector** — `ClassInjector.RegisterTypeInIl2Cpp` crashes on macOS because `InjectorHelpers` needs `Process.Modules` to list loaded dylibs (it doesn't on macOS). This means you cannot inject custom MonoBehaviours or other IL2CPP types.
+- **No custom UI components** — without ClassInjector, you can't create new Unity UI components. Use IMGUI (`OnGUI`) by Harmony-patching an existing MonoBehaviour's `OnGUI` method, or modify existing UI elements.
+- **Dobby crashes under Rosetta** — ARM pointer authentication invalidates detoured function pointers. Use Funchook instead (`DetourProviderType = Funchook` in BepInEx config).
+- **xref scanning fails on Mach-O** — `ScanMethodRefs = false` is required in BepInEx config.
 
 ### Important: handle missing interop gracefully
 
@@ -84,9 +140,11 @@ ilspycmd -t "ClassName" "BepInEx/interop/Assembly-CSharp.dll"
 # Injector (requires Xcode CLI tools)
 cd injector && make && cd ..
 
-# Plugin (requires .NET 6+ SDK x64)
+# Plugins (requires .NET 6+ SDK x64)
 cd plugin && dotnet build -c Release && cd ..
+cd plugin-gamelog && dotnet build -c Release && cd ..
 cp plugin/bin/Release/net6.0/TSTimerMod.dll BepInEx/plugins/
+cp plugin-gamelog/bin/Release/net6.0/TSGameLog.dll BepInEx/plugins/
 
 # Deploy to game directory
 ./deploy.sh
@@ -103,6 +161,12 @@ These are enforced by the launch script every run:
 
 ## Testing
 
-Launch via Steam with launch option pointing to `run_bepinex_u6.sh`. Add `--dev` before `%command%` for verbose logging. Check Player.log for `[u6inject]` and `[TSTimerMod]` messages.
+Launch via Steam with launch option pointing to `run_bepinex_u6.sh`. Add `--dev` before `%command%` for verbose logging. Check Player.log for `[u6inject]`, `[TSTimerMod]`, and `[TSGameLog]` messages.
 
 First launch generates interop assemblies (1-2 min). Second launch activates mods. Tested on M1 and M3 Apple Silicon.
+
+## Future Work
+
+- **Custom detour provider** — a `RosettaDetourProvider` using inline patching (like u6inject) could replace Dobby/Funchook for `InjectorHelpers.Setup()` hooks, potentially enabling `ClassInjector` on macOS. Prototype exists on `experiment/harmony-direct` branch. The blocker is that `InjectorHelpers.FindTargetMethod()` returns wrong addresses for `Class::GetFieldDefaultValue` under Rosetta, causing crashes when the detour is applied.
+- **Windows support** — doorstop's IAT hooking should work on Windows with Unity 6. Standard BepInEx + our plugins should work without u6inject.
+- **IMGUI mod menu** — `TwilightStruggle.OnGUI` can be Harmony-patched to draw an in-game IMGUI menu. Works during gameplay but not on the main menu (TwilightStruggle MonoBehaviour only exists in-game).
