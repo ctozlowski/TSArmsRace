@@ -2,17 +2,27 @@
 
 ## What This Is
 
-A modding framework for Twilight Struggle (Steam, macOS) running Unity 6 with IL2CPP. The standard modding tool (UnityDoorstop 4.5.0) can't hook Unity 6 because UnityPlayer no longer statically links to GameAssembly. We wrote a custom injector to work around this.
+A modding framework for Twilight Struggle (Steam, macOS & Windows) running Unity 6 with IL2CPP. On macOS, the standard modding tool (UnityDoorstop 4.5.0) can't hook Unity 6 because UnityPlayer no longer statically links to GameAssembly — we wrote a custom injector (`u6inject`) to work around this. On Windows, stock UnityDoorstop IAT hooking works with Unity 6, so standard BepInEx handles injection.
 
 ## Architecture
 
-### Injection chain
+### Injection chain (macOS)
 
 1. **Steam** launches `run_bepinex_u6.sh` via launch options
 2. **Launch script** sets env vars, creates symlinks, forces Rosetta (x86_64), deploys `libfunchook.dylib`, injects `libu6inject.dylib` via `DYLD_INSERT_LIBRARIES`
 3. **u6inject** (`injector/u6inject.c`) uses `_dyld_register_func_for_add_image` to detect when `GameAssembly.dylib` loads, then inline-patches `il2cpp_init` with a trampoline
 4. When `il2cpp_init` is called, u6inject bootstraps **CoreCLR** and invokes **BepInEx** (`Doorstop.Entrypoint.Start()`)
 5. After BepInEx, u6inject reads `mods.cfg`, scans `BepInEx/plugins/` for `.dll` files, and calls `DirectLoad.Init()` on each enabled mod
+
+### Injection chain (Windows)
+
+1. **Steam** launches `TwilightStruggle.exe` normally (no special launch options)
+2. **UnityDoorstop** (`winhttp.dll` proxy) hooks `il2cpp_init` via IAT patching on `UnityPlayer.dll`
+3. Doorstop bootstraps **CoreCLR** and invokes **BepInEx** (`Doorstop.Entrypoint.Start()`)
+4. BepInEx chainloader loads **TSModLoader** (`plugin-loader/`) — a BepInEx plugin that bridges to our DirectLoad convention
+5. TSModLoader reads `mods.cfg`, scans `BepInEx/plugins/` for `.dll` files, and calls `DirectLoad.Init()` on each enabled mod
+
+On Windows, Doorstop's IAT hooking works with Unity 6 (unlike macOS where PLT hooking fails). The BepInEx chainloader also works normally, so TSModLoader acts as the bridge between BepInEx's plugin system and our DirectLoad mod convention — keeping mods cross-platform.
 
 ### Why not stock BepInEx?
 
@@ -58,7 +68,7 @@ OtherMod=false
 ```
 Mods not listed default to enabled. u6inject reads this before scanning DLLs.
 
-### Key paths
+### Key paths (macOS)
 
 - Game: `~/Library/Application Support/Steam/steamapps/common/Twilight Struggle/`
 - Game data: `.app/Contents/Resources/Data/` (NOT next to exe like Windows)
@@ -69,6 +79,17 @@ Mods not listed default to enabled. u6inject reads this before scanning DLLs.
 - Interop assemblies: `<game_dir>/BepInEx/interop/` (generated on first run)
 - Game logs: `~/Desktop/Twilight Struggle/{gameID}.txt`
 - Mod config: `<game_dir>/BepInEx/plugins/mods.cfg`
+
+### Key paths (Windows)
+
+- Game: `C:\Program Files (x86)\Steam\steamapps\common\Twilight Struggle\`
+- Game data: `TwilightStruggle_Data\` (next to exe)
+- GameAssembly: `GameAssembly.dll` (next to exe)
+- BepInEx log: `<game_dir>\BepInEx\LogOutput.log`
+- BepInEx config: `<game_dir>\BepInEx\config\BepInEx.cfg`
+- Interop assemblies: `<game_dir>\BepInEx\interop\` (generated on first run)
+- Game logs: `Desktop\Twilight Struggle\{gameID}.txt`
+- Mod config: `<game_dir>\BepInEx\plugins\mods.cfg`
 
 ## Writing Mods
 
@@ -136,6 +157,8 @@ ilspycmd -t "ClassName" "BepInEx/interop/Assembly-CSharp.dll"
 
 ## Building
 
+### macOS
+
 ```bash
 # Injector (requires Xcode CLI tools)
 cd injector && make && cd ..
@@ -153,6 +176,23 @@ cp plugin-gamelog/bin/Release/net6.0/TSGameLog.dll BepInEx/plugins/
 ./build-release.sh
 ```
 
+### Windows
+
+Requires .NET 6+ SDK. BepInEx core DLLs must be in `BepInEx/core/` and interop DLLs in `interop/` (generated on first game launch with BepInEx installed).
+
+```bash
+# Build all plugins (TSModLoader + mods)
+build-win.bat
+
+# Deploy to game directory
+deploy-win.bat
+
+# If interop DLLs are missing, install BepInEx first, launch game once, then:
+copy-interop.bat
+```
+
+TSModLoader (`plugin-loader/`) is Windows-only — it's a BepInEx plugin that loads DirectLoad mods via chainloader. Not needed on macOS where u6inject handles mod loading natively.
+
 ## BepInEx Config Requirements
 
 These are enforced by the launch script every run:
@@ -168,5 +208,5 @@ First launch generates interop assemblies (1-2 min). Second launch activates mod
 ## Future Work
 
 - **Custom detour provider** — a `RosettaDetourProvider` using inline patching (like u6inject) could replace Dobby/Funchook for `InjectorHelpers.Setup()` hooks, potentially enabling `ClassInjector` on macOS. Prototype exists on `experiment/harmony-direct` branch. The blocker is that `InjectorHelpers.FindTargetMethod()` returns wrong addresses for `Class::GetFieldDefaultValue` under Rosetta, causing crashes when the detour is applied.
-- **Windows support** — doorstop's IAT hooking should work on Windows with Unity 6. Standard BepInEx + our plugins should work without u6inject.
+- **Windows support** — ✅ Done. Doorstop IAT hooking works on Windows with Unity 6. TSModLoader bridges BepInEx chainloader to DirectLoad mods. Requires BepInEx 6.0.0 bleeding-edge build 755+ (pre.2 has outdated Cpp2IL that doesn't support metadata v31).
 - **IMGUI mod menu** — `TwilightStruggle.OnGUI` can be Harmony-patched to draw an in-game IMGUI menu. Works during gameplay but not on the main menu (TwilightStruggle MonoBehaviour only exists in-game).

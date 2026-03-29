@@ -23,12 +23,20 @@ plugin/bin/
 plugin/obj/
 plugin-gamelog/bin/
 plugin-gamelog/obj/
+plugin-loader/bin/
+plugin-loader/obj/
 plugin-core/bin/
 plugin-core/obj/
 detour-provider/bin/
 detour-provider/obj/
 detour-provider/librosetta_detour.dylib
 test_entrypoint/
+
+# BepInEx Windows staging (downloaded, not checked in)
+bepinex-win-staging/
+bepinex-win-x64.zip
+bepinex-be-win-x64.zip
+release-staging-win/
 
 # Old mod project
 ClassLibrary2/
