@@ -11,7 +11,7 @@ cd /d "%MOD_DIR%plugin-loader"
 dotnet build -c Release
 if errorlevel 1 exit /b 1
 
-cd /d "%MOD_DIR%plugin"
+cd /d "%MOD_DIR%plugin-timer"
 dotnet build -c Release
 if errorlevel 1 exit /b 1
 
@@ -45,7 +45,7 @@ xcopy /E /I /Q /Y "bepinex-win-staging\BepInEx\core" "%RELEASE_DIR%\BepInEx\core
 
 REM Mod plugins
 copy /Y "plugin-loader\bin\Release\net6.0\TSModLoader.dll" "%RELEASE_DIR%\BepInEx\plugins\"
-copy /Y "plugin\bin\Release\net6.0\TSTimerMod.dll" "%RELEASE_DIR%\BepInEx\plugins\"
+copy /Y "plugin-timer\bin\Release\net6.0\TSTimerMod.dll" "%RELEASE_DIR%\BepInEx\plugins\"
 copy /Y "plugin-gamelog\bin\Release\net6.0\TSGameLog.dll" "%RELEASE_DIR%\BepInEx\plugins\"
 copy /Y "BepInEx\plugins\mods.cfg" "%RELEASE_DIR%\BepInEx\plugins\"
 

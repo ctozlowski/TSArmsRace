@@ -14,7 +14,7 @@ if errorlevel 1 (
 )
 
 echo === Building TSTimerMod ===
-cd /d "%MOD_DIR%plugin"
+cd /d "%MOD_DIR%plugin-timer"
 dotnet build -c Release
 if errorlevel 1 (
     echo WARNING: TSTimerMod build failed — interop DLLs may not be generated yet
@@ -35,8 +35,8 @@ if exist "plugin-loader\bin\Release\net6.0\TSModLoader.dll" (
     copy /Y "plugin-loader\bin\Release\net6.0\TSModLoader.dll" "BepInEx\plugins\TSModLoader.dll" >nul
     echo   TSModLoader.dll copied to BepInEx\plugins\
 )
-if exist "plugin\bin\Release\net6.0\TSTimerMod.dll" (
-    copy /Y "plugin\bin\Release\net6.0\TSTimerMod.dll" "BepInEx\plugins\TSTimerMod.dll" >nul
+if exist "plugin-timer\bin\Release\net6.0\TSTimerMod.dll" (
+    copy /Y "plugin-timer\bin\Release\net6.0\TSTimerMod.dll" "BepInEx\plugins\TSTimerMod.dll" >nul
     echo   TSTimerMod.dll copied to BepInEx\plugins\
 )
 if exist "plugin-gamelog\bin\Release\net6.0\TSGameLog.dll" (

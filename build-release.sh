@@ -10,7 +10,7 @@ echo "=== Building injector ==="
 cd injector && make clean && make && cd ..
 
 echo "=== Building plugins ==="
-cd plugin && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
+cd plugin-timer && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
 cd plugin-gamelog && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
 
 echo "=== Staging release ==="
@@ -23,7 +23,7 @@ mkdir -p "$RELEASE_DIR/BepInEx/patchers"
 cp injector/libu6inject.dylib "$RELEASE_DIR/"
 cp run_bepinex_u6.sh "$RELEASE_DIR/"
 chmod +x "$RELEASE_DIR/run_bepinex_u6.sh"
-cp plugin/bin/Release/net6.0/TSTimerMod.dll "$RELEASE_DIR/BepInEx/plugins/"
+cp plugin-timer/bin/Release/net6.0/TSTimerMod.dll "$RELEASE_DIR/BepInEx/plugins/"
 cp plugin-gamelog/bin/Release/net6.0/TSGameLog.dll "$RELEASE_DIR/BepInEx/plugins/"
 cp BepInEx/plugins/mods.cfg "$RELEASE_DIR/BepInEx/plugins/"
 

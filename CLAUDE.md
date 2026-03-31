@@ -164,9 +164,9 @@ ilspycmd -t "ClassName" "BepInEx/interop/Assembly-CSharp.dll"
 cd injector && make && cd ..
 
 # Plugins (requires .NET 6+ SDK x64)
-cd plugin && dotnet build -c Release && cd ..
+cd plugin-timer && dotnet build -c Release && cd ..
 cd plugin-gamelog && dotnet build -c Release && cd ..
-cp plugin/bin/Release/net6.0/TSTimerMod.dll BepInEx/plugins/
+cp plugin-timer/bin/Release/net6.0/TSTimerMod.dll BepInEx/plugins/
 cp plugin-gamelog/bin/Release/net6.0/TSGameLog.dll BepInEx/plugins/
 
 # Deploy to game directory
