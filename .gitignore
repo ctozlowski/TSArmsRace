@@ -62,3 +62,5 @@ TSArmsRace-*.zip
 # Claude Code
 .claude/settings.local.json
 *.sln
+plugin-fullmap/bin/
+plugin-fullmap/obj/

@@ -74,11 +74,12 @@ ln -sfn "$GA_REAL" "${BASEDIR}/GameAssembly.dll"
 ln -sfn "$GA_REAL" "${BASEDIR}/libil2cpp.so"
 
 # Deploy libfunchook where .NET NativeLibrary can find it
+# Re-sign each copy to prevent Rosetta AOT cache signature errors
 if [ -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" ]; then
-    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${FRAMEWORKS_DIR}/libfunchook.dylib" 2>/dev/null
-    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${FRAMEWORKS_DIR}/libfunchook" 2>/dev/null
-    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${MACOS_DIR}/libfunchook.dylib" 2>/dev/null
-    cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "${MACOS_DIR}/libfunchook" 2>/dev/null
+    for dest in "${FRAMEWORKS_DIR}/libfunchook.dylib" "${FRAMEWORKS_DIR}/libfunchook" "${MACOS_DIR}/libfunchook.dylib" "${MACOS_DIR}/libfunchook"; do
+        cp -f "${BASEDIR}/BepInEx/core/libfunchook.dylib" "$dest" 2>/dev/null
+        codesign -s - -f "$dest" 2>/dev/null
+    done
 fi
 
 # Ensure plugin and interop directories exist
