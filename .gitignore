@@ -64,3 +64,5 @@ TSArmsRace-*.zip
 *.sln
 plugin-fullmap/bin/
 plugin-fullmap/obj/
+plugin-lobbyfilter/bin/
+plugin-lobbyfilter/obj/
