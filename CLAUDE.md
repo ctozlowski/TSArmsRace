@@ -109,7 +109,9 @@ u6inject calls this directly. You have full access to IL2CPP game types via inte
 
 **Static field mods** (like TSTimerMod) — replace static arrays/values on game classes. Simple, no Harmony needed.
 
-**Harmony patch mods** (like TSGameLog) — use Harmony to hook IL2CPP game methods. Requires initializing Il2CppInterop's Harmony support first:
+**Harmony patch mods** (like TSGameLog, TSAnimSpeed) — use Harmony to hook IL2CPP game methods. Note: Harmony patches on private methods or methods with struct parameters may silently fail under IL2CPP. Patching `Update` on a MonoBehaviour and modifying fields in the postfix is a reliable workaround.
+
+Requires initializing Il2CppInterop's Harmony support first:
 
 ```csharp
 var asm = Assembly.Load("Il2CppInterop.HarmonySupport");

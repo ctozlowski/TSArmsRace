@@ -10,6 +10,7 @@ Inspired by [TSEspionage](https://github.com/xelrach/TSEspionage), which modded 
 - **Game Log Writer** — Writes game logs to `~/Desktop/Twilight Struggle/{gameID}.txt` after each action.
 - **Full Map View** — Lets you zoom out further to see the entire map at once. Also reduces scroll sensitivity for finer zoom control.
 - **Lobby Filter** — Hides games from offline players in Find Games. Optionally block specific players.
+- **Animation Speed** — Configurable animation speed multiplier. Default 5x on top of the in-game speed setting.
 
 ## Platform Support
 
@@ -88,6 +89,10 @@ TSTimerMod=true
 TSGameLog=true
 TSFullMap=true
 TSLobbyFilter=true
+TSAnimSpeed=true
+
+# Animation speed multiplier (1 = normal, 5 = 5x speed)
+animation_speed=5
 
 # Lobby Filter settings
 lobby_hide_offline=true
@@ -95,6 +100,10 @@ lobby_blocked_players=PlayerOne, SomeGuy123
 ```
 
 Set a mod to `false` and relaunch to disable it.
+
+## Animation Speed
+
+Speeds up card movements, influence placement, and pauses between actions. The multiplier is applied on top of whatever in-game speed setting you have (Slow/Medium/Fast). Set `animation_speed=1` to disable the effect, or higher values for faster animations.
 
 ## Lobby Filter
 
