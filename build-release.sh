@@ -15,7 +15,7 @@ cd plugin-gamelog && /usr/local/share/dotnet/x64/dotnet build -c Release && cd .
 cd plugin-fullmap && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
 cd plugin-lobbyfilter && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
 cd plugin-animspeed && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
-
+cd plugin-friendsort && /usr/local/share/dotnet/x64/dotnet build -c Release && cd ..
 echo "=== Staging release ==="
 rm -rf "$RELEASE_DIR"
 mkdir -p "$RELEASE_DIR/BepInEx/plugins"
@@ -31,6 +31,7 @@ cp plugin-gamelog/bin/Release/net6.0/TSGameLog.dll "$RELEASE_DIR/BepInEx/plugins
 cp plugin-fullmap/bin/Release/net6.0/TSFullMap.dll "$RELEASE_DIR/BepInEx/plugins/"
 cp plugin-lobbyfilter/bin/Release/net6.0/TSLobbyFilter.dll "$RELEASE_DIR/BepInEx/plugins/"
 cp plugin-animspeed/bin/Release/net6.0/TSAnimSpeed.dll "$RELEASE_DIR/BepInEx/plugins/"
+cp plugin-friendsort/bin/Release/net6.0/TSFriendSort.dll "$RELEASE_DIR/BepInEx/plugins/"
 cp BepInEx/plugins/mods.cfg "$RELEASE_DIR/BepInEx/plugins/"
 
 # BepInEx runtime (from extracted BepInEx download)
