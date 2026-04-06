@@ -80,7 +80,7 @@ public static class DirectLoad
 
 public static class AnimSpeedPatch
 {
-    public static float SpeedMultiplier = 5.0f;
+    public static float SpeedMultiplier = 1.0f;
     static float _baseScalar = -1f;
     static bool _logged = false;
 

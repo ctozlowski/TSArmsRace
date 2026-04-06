@@ -19,6 +19,10 @@ public class TSModLoader : BasePlugin
     public override void Load()
     {
         var pluginDir = Path.Combine(Paths.BepInExRootPath, "plugins");
+
+        // Set U6INJECT_MOD_DIR so mods can find mods.cfg the same way as on macOS
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("U6INJECT_MOD_DIR")))
+            Environment.SetEnvironmentVariable("U6INJECT_MOD_DIR", pluginDir);
         var cfgPath = Path.Combine(pluginDir, "mods.cfg");
 
         // Read disabled mods from config
